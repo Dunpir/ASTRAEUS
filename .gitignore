@@ -1,0 +1,19 @@
+# Environment & runtime locks
+.env
+.env.local
+.dev-server.lock
+.dev-server.log
+
+# Dependencies & builds
+node_modules/
+frontend/dist/
+backend/.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# Generated local DB & build metadata
+backend/app/data/*.db
+*.tsbuildinfo
+.DS_Store

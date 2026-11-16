@@ -1,0 +1,17 @@
+{
+  "name": "astraeus-monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ASTRAEUS — Mission-Control Web Application for AstraGuard: AI-Powered Space Mission Planning & Safety System",
+  "scripts": {
+    "dev": "concurrently -n API,WEB -c cyan,violet \"cd backend && .venv/bin/uvicorn app.main:app --reload --host 0.0.0.0 --port 8000\" \"npm --prefix frontend run dev\"",
+    "dev:backend": "cd backend && .venv/bin/uvicorn app.main:app --reload --host 0.0.0.0 --port 8000",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "build": "npm --prefix frontend run build",
+    "test": "npm --prefix frontend run test && cd backend && .venv/bin/pytest",
+    "lint": "npm --prefix frontend run lint && cd backend && .venv/bin/ruff check ."
+  },
+  "devDependencies": {
+    "concurrently": "9.1.0"
+  }
+}
