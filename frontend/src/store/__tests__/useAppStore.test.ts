@@ -51,4 +51,28 @@ describe('useAppStore', () => {
     expect(st.rightPanelOpen).toBe(true)
     expect(st.trackFocusNonce).toBeGreaterThan(0)
   })
+
+  it('focuses ground station and turns on groundStations layer', () => {
+    useAppStore.getState().setLayer('groundStations', false)
+    useAppStore
+      .getState()
+      .focusGroundStation({ name: 'Bengaluru ISTRAC', lat: 13.0339, lon: 77.5131 })
+    const st = useAppStore.getState()
+    expect(st.focusedGroundStation?.name).toBe('Bengaluru ISTRAC')
+    expect(st.layers.groundStations).toBe(true)
+    expect(st.trackingObjectId).toBeNull()
+    expect(st.stationFocusNonce).toBeGreaterThan(0)
+  })
+
+  it('focuses ground station and turns on groundStations layer', () => {
+    useAppStore.getState().setLayer('groundStations', false)
+    useAppStore
+      .getState()
+      .focusGroundStation({ name: 'Bengaluru ISTRAC', lat: 13.0339, lon: 77.5131 })
+    const st = useAppStore.getState()
+    expect(st.focusedGroundStation?.name).toBe('Bengaluru ISTRAC')
+    expect(st.layers.groundStations).toBe(true)
+    expect(st.trackingObjectId).toBeNull()
+    expect(st.stationFocusNonce).toBeGreaterThan(0)
+  })
 })

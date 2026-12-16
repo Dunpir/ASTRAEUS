@@ -13,7 +13,12 @@ import { ConjunctionOverlay } from './ConjunctionOverlay'
 import { KesslerOverlay } from './KesslerOverlay'
 import { AvoidanceOverlay } from './AvoidanceOverlay'
 import { ConstellationOverlay } from './ConstellationOverlay'
-import { eciKmToScene } from '../lib/orbitalMath'
+import {
+  SCENE_EARTH_RADIUS,
+  computeGmstRad,
+  eciKmToScene,
+  latLonToLocalEarthPos,
+} from '../lib/orbitalMath'
 
 interface CameraRigProps {
   mode: 'landing' | 'control'
@@ -27,12 +32,22 @@ function CameraRig({ mode, buffer, controlsRef }: CameraRigProps) {
   const trackFocusNonce = useAppStore((s) => s.trackFocusNonce)
   const focusedConjunction = useAppStore((s) => s.focusedConjunction)
   const focusTriggerNonce = useAppStore((s) => s.focusTriggerNonce)
+  const focusedGroundStation = useAppStore((s) => s.focusedGroundStation)
+  const stationFocusNonce = useAppStore((s) => s.stationFocusNonce)
   const flyInProgress = useRef(0)
   const prevTargetPos = useRef<THREE.Vector3 | null>(null)
   const trackFlyProgress = useRef(1)
   const trackFlyStartOffset = useRef(new THREE.Vector3())
   const trackFlyEndOffset = useRef(new THREE.Vector3())
   const trackOffsetScratch = useRef(new THREE.Vector3())
+  const stationFlyProgress = useRef(1)
+  const stationStartDir = useRef(new THREE.Vector3(0, 0, 1))
+  const stationStartDist = useRef(6.5)
+  const yAxis = useMemo(() => new THREE.Vector3(0, 1, 0), [])
+  const stationLocal = useMemo(() => new THREE.Vector3(), [])
+  const stationGoalDir = useMemo(() => new THREE.Vector3(), [])
+  const stationSlerpQuat = useMemo(() => new THREE.Quaternion(), [])
+  const stationCurDir = useMemo(() => new THREE.Vector3(), [])
   const conjFlyTarget = useRef<THREE.Vector3 | null>(null)
   const conjCamPos = useRef<THREE.Vector3 | null>(null)
   const tempPos = useRef(new THREE.Vector3())
@@ -51,11 +66,22 @@ function CameraRig({ mode, buffer, controlsRef }: CameraRigProps) {
     if (trackingObjectId) {
       conjFlyTarget.current = null
       conjCamPos.current = null
+      stationFlyProgress.current = 1
       trackFlyProgress.current = 0
     } else {
       trackFlyProgress.current = 1
     }
   }, [trackingObjectId, trackFocusNonce])
+
+  useEffect(() => {
+    if (stationFocusNonce > 0 && focusedGroundStation) {
+      conjFlyTarget.current = null
+      conjCamPos.current = null
+      stationStartDir.current.copy(camera.position).normalize()
+      stationStartDist.current = Math.max(3.4, camera.position.length())
+      stationFlyProgress.current = 0
+    }
+  }, [stationFocusNonce, focusedGroundStation, camera])
 
   useEffect(() => {
     if (focusTriggerNonce > 0 && focusedConjunction) {
@@ -109,6 +135,40 @@ function CameraRig({ mode, buffer, controlsRef }: CameraRigProps) {
         conjFlyTarget.current = null
         conjCamPos.current = null
       }
+      return
+    }
+
+    // Rotate smoothly around Earth to frame the selected Ground Station dead-center
+    if (
+      mode === 'control' &&
+      !trackingObjectId &&
+      focusedGroundStation &&
+      stationFlyProgress.current < 1 &&
+      controlsRef.current
+    ) {
+      stationFlyProgress.current = Math.min(1, stationFlyProgress.current + delta * 1.45)
+      const ease = 1 - Math.pow(1 - stationFlyProgress.current, 3)
+      const tMs = useAppStore.getState().simTimeMs
+      const gmst = computeGmstRad(tMs)
+      latLonToLocalEarthPos(
+        focusedGroundStation.lat,
+        focusedGroundStation.lon,
+        SCENE_EARTH_RADIUS,
+        stationLocal
+      )
+      stationLocal.applyAxisAngle(yAxis, gmst)
+      stationGoalDir.copy(stationLocal).normalize()
+
+      stationSlerpQuat.setFromUnitVectors(stationStartDir.current, stationGoalDir)
+      const partialQuat = new THREE.Quaternion().slerpQuaternions(
+        new THREE.Quaternion(),
+        stationSlerpQuat,
+        ease
+      )
+      stationCurDir.copy(stationStartDir.current).applyQuaternion(partialQuat).normalize()
+      const dist = THREE.MathUtils.lerp(stationStartDist.current, 4.35, ease)
+      camera.position.copy(stationCurDir).multiplyScalar(dist)
+      controlsRef.current.target.lerp(stationLocal.clone().multiplyScalar(0.35), 0.18)
       return
     }
 

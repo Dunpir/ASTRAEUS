@@ -65,6 +65,7 @@ export function CopilotDrawer() {
   const setIsPlaying = useAppStore((s) => s.setIsPlaying)
   const selectAndTrackObject = useAppStore((s) => s.selectAndTrackObject)
   const setTrackingObjectId = useAppStore((s) => s.setTrackingObjectId)
+  const focusGroundStation = useAppStore((s) => s.focusGroundStation)
   const setThemeMode = useAppStore((s) => s.setThemeMode)
   const jumpToEpochNow = useAppStore((s) => s.jumpToEpochNow)
   const toggleDirection = useAppStore((s) => s.toggleDirection)
@@ -209,6 +210,16 @@ export function CopilotDrawer() {
           selectAndTrackObject(oid)
           if (act.route && location.pathname !== act.route) navigate(act.route)
           actionTags.push(`Focusing & Tracking ${oid}`)
+        } else if (act.type === 'focus_ground_station' && act.params.name) {
+          focusGroundStation({
+            name: String(act.params.name),
+            lat: Number(act.params.lat ?? 0),
+            lon: Number(act.params.lon ?? 0),
+          })
+          if (act.route && location.pathname !== act.route && location.pathname !== '/stations') {
+            navigate(act.route)
+          }
+          actionTags.push(`Rotated to ${String(act.params.name)}`)
         } else if (act.type === 'navigate' && act.route) {
           navigate(act.route)
           actionTags.push(`Navigated to ${act.route}`)

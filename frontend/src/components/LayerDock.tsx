@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { ChevronDown, ChevronUp, Layers } from 'lucide-react'
+import { ChevronDown, ChevronUp, Layers, Radio } from 'lucide-react'
+import { PRESET_GROUND_STATIONS } from '../lib/orbitalMath'
 import { type GlobeLayers, useAppStore } from '../store/useAppStore'
 
 const LAYER_ITEMS: { key: keyof GlobeLayers; label: string; dotColor: string }[] = [
@@ -20,6 +21,8 @@ export function LayerDock() {
   const toggleLayer = useAppStore((s) => s.toggleLayer)
   const majorDebrisOnly = useAppStore((s) => s.majorDebrisOnly)
   const setMajorDebrisOnly = useAppStore((s) => s.setMajorDebrisOnly)
+  const focusedGroundStation = useAppStore((s) => s.focusedGroundStation)
+  const focusGroundStation = useAppStore((s) => s.focusGroundStation)
 
   return (
     <div className="glass-panel pointer-events-auto w-60 rounded p-3">
@@ -91,6 +94,31 @@ export function LayerDock() {
               </div>
             )
           })}
+
+          <div className="mt-1.5 border-t border-white/10 pt-2">
+            <label className="space-y-1">
+              <span className="flex items-center gap-1.5 font-mono-telemetry text-[10px] uppercase tracking-wider text-[#9aa0a6]">
+                <Radio className="h-3 w-3 text-[#2e8540]" />
+                Fly to Ground Station
+              </span>
+              <select
+                value={focusedGroundStation?.name ?? ''}
+                onChange={(e) => {
+                  const gs = PRESET_GROUND_STATIONS.find((g) => g.name === e.target.value)
+                  if (gs) focusGroundStation(gs)
+                }}
+                aria-label="Select Ground Station to rotate camera"
+                className="w-full rounded-sm border border-white/15 bg-black px-2 py-1.5 text-[11px] text-white"
+              >
+                <option value="">Select station...</option>
+                {PRESET_GROUND_STATIONS.map((gs) => (
+                  <option key={gs.id} value={gs.name}>
+                    {gs.name} ({gs.agency})
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
         </div>
       )}
     </div>

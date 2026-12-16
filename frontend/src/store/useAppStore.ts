@@ -157,6 +157,10 @@ interface AppState {
   customStation: { name: string; lat: number; lon: number } | null
   setCustomStation: (s: { name: string; lat: number; lon: number } | null) => void
 
+  focusedGroundStation: { name: string; lat: number; lon: number } | null
+  stationFocusNonce: number
+  focusGroundStation: (s: { name: string; lat: number; lon: number }) => void
+
   // User Settings
   units: DistanceUnit
   setUnits: (u: DistanceUnit) => void
@@ -211,6 +215,7 @@ export const useAppStore = create<AppState>((set) => ({
       trackingObjectId: id,
       rightPanelOpen: true,
       focusedConjunction: null,
+      focusedGroundStation: null,
       trackFocusNonce: s.trackFocusNonce + 1,
     })),
   setSearchQuery: (q) => set({ searchQuery: q }),
@@ -284,6 +289,18 @@ export const useAppStore = create<AppState>((set) => ({
 
   customStation: null,
   setCustomStation: (s) => set({ customStation: s }),
+
+  focusedGroundStation: null,
+  stationFocusNonce: 0,
+  focusGroundStation: (station) =>
+    set((s) => ({
+      focusedGroundStation: station,
+      customStation: station,
+      trackingObjectId: null,
+      focusedConjunction: null,
+      layers: { ...s.layers, groundStations: true },
+      stationFocusNonce: s.stationFocusNonce + 1,
+    })),
 
   units: 'km',
   setUnits: (units) => set({ units }),

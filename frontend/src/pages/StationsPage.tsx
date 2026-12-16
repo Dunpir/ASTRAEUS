@@ -20,6 +20,7 @@ const TARGET_SATS = [
 export function StationsPage() {
   const { catalog, buffer } = useOrbitalData()
   const setCustomStation = useAppStore((s) => s.setCustomStation)
+  const focusGroundStation = useAppStore((s) => s.focusGroundStation)
 
   const [satId, setSatId] = useState('SAT-25544')
   const [stationName, setStationName] = useState(PRESET_GROUND_STATIONS[0].name)
@@ -122,6 +123,7 @@ export function StationsPage() {
                     setStationName(gs.name)
                     setLat(gs.lat)
                     setLon(gs.lon)
+                    focusGroundStation(gs)
                   }}
                   className={`rounded-sm border px-2.5 py-1 text-[11px] transition ${
                     stationName === gs.name

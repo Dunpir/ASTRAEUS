@@ -235,3 +235,8 @@ def test_copilot_creator_always_lakshya_pundir(monkeypatch: object) -> None:
             a["type"] == "set_debris_filter" and a["params"]["majorOnly"] is False
             for a in d2.json()["actions"]
         )
+
+        gs1 = client.post("/api/copilot", json={"message": "rotate to Bengaluru station"})
+        assert gs1.status_code == 200
+        assert gs1.json()["intent"] == "focus_ground_station"
+        assert gs1.json()["actions"][0]["params"]["name"] == "Bengaluru ISTRAC"

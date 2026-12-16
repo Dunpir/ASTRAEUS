@@ -133,6 +133,7 @@ export function EarthGlobe({
   const earthGroupRef = useRef<THREE.Group>(null)
   const cloudsRef = useRef<THREE.Mesh>(null)
   const customStation = useAppStore((s) => s.customStation)
+  const focusGroundStation = useAppStore((s) => s.focusGroundStation)
   const sunVec = useMemo(() => new THREE.Vector3(1, 0.2, 0.5).normalize(), [])
 
   const [dayTex, lightsTex, specTex, normTex, cloudsTex] = useTexture([
@@ -242,7 +243,29 @@ export function EarthGlobe({
 
         {showGroundStations &&
           stationPositions.map((gs) => (
-            <group key={gs.id} position={gs.pos}>
+            <group
+              key={gs.id}
+              position={gs.pos}
+              onClick={(e) => {
+                e.stopPropagation()
+                focusGroundStation(gs)
+              }}
+              onDoubleClick={(e) => {
+                e.stopPropagation()
+                focusGroundStation(gs)
+              }}
+              onPointerOver={() => {
+                document.body.style.cursor = 'pointer'
+              }}
+              onPointerOut={() => {
+                document.body.style.cursor = 'auto'
+              }}
+            >
+              {/* Invisible enlarged picking sphere so clicking any ground station is effortless */}
+              <mesh>
+                <sphereGeometry args={[0.045, 8, 8]} />
+                <meshBasicMaterial transparent opacity={0} depthWrite={false} colorWrite={false} />
+              </mesh>
               <mesh>
                 <sphereGeometry args={[0.016, 10, 10]} />
                 <meshBasicMaterial color="#34d399" />
@@ -257,10 +280,17 @@ export function EarthGlobe({
                 />
               </mesh>
               {showLabels && (
-                <Html distanceFactor={11} zIndexRange={[10, 0]} className="pointer-events-none">
-                  <div className="whitespace-nowrap rounded border border-emerald-400/30 bg-black/85 px-1.5 py-0.5 font-mono text-[9px] text-emerald-300 shadow">
+                <Html distanceFactor={11} zIndexRange={[10, 0]} className="pointer-events-auto">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      focusGroundStation(gs)
+                    }}
+                    className="cursor-pointer whitespace-nowrap rounded border border-emerald-400/35 bg-black/85 px-1.5 py-0.5 font-mono text-[9px] text-emerald-300 shadow transition hover:border-[#e4002b] hover:text-white"
+                  >
                     {gs.name}
-                  </div>
+                  </button>
                 </Html>
               )}
             </group>

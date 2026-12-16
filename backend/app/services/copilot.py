@@ -220,6 +220,7 @@ class CopilotService:
             '{"type":"set_playing","params":{"playing":true}}, '
             '{"type":"set_theme","params":{"mode":"light|dark"}}, '
             '{"type":"focus_object","route":"/control","params":{"object_id":"SAT-25544"}}, '
+            '{"type":"focus_ground_station","route":"/control","params":{"name":"Bengaluru ISTRAC","lat":13.0339,"lon":77.5131}}, '
             '{"type":"stop_tracking","params":{}}, '
             '{"type":"start_tour","params":{}}, '
             '{"type":"focus_conjunction","route":"/conjunctions","params":{}}, '
@@ -250,6 +251,7 @@ class CopilotService:
             "set_direction",
             "jump_to_now",
             "focus_object",
+            "focus_ground_station",
             "stop_tracking",
             "start_tour",
             "focus_conjunction",
@@ -576,6 +578,35 @@ class CopilotService:
                     )
                 ],
             )
+
+        # Ground station globe rotation ("go to Goldstone station", "focus on Bengaluru station", "rotate to Svalbard")
+        if "pass" not in low and "visibility" not in low:
+            preset_stations = [
+                ("goldstone", "Goldstone DSN", 35.4267, -116.89),
+                ("madrid", "Madrid DSN", 40.4314, -4.248),
+                ("canberra", "Canberra DSN", -35.4014, 148.9817),
+                ("svalbard", "Svalbard (SvalSat)", 78.2298, 15.4078),
+                ("kourou", "Kourou", 5.236, -52.768),
+                ("bengaluru", "Bengaluru ISTRAC", 13.0339, 77.5131),
+                ("bangalore", "Bengaluru ISTRAC", 13.0339, 77.5131),
+                ("kiruna", "Kiruna", 67.8571, 20.9643),
+                ("vandenberg", "Vandenberg SFB", 34.742, -120.5724),
+                ("usuda", "Usuda Deep Space", 36.133, 138.362),
+                ("punta arenas", "Punta Arenas", -52.936, -70.858),
+            ]
+            for kw, st_name, st_lat, st_lon in preset_stations:
+                if kw in low:
+                    return CopilotResponse(
+                        intent="focus_ground_station",
+                        reply=f"Rotating the 3D globe directly to {st_name} ({st_lat:.2f}°, {st_lon:.2f}°).",
+                        actions=[
+                            CopilotAction(
+                                type="focus_ground_station",
+                                route="/control",
+                                params={"name": st_name, "lat": st_lat, "lon": st_lon},
+                            )
+                        ],
+                    )
 
         # 5. Ground Station passes (check before satellite risk so "ISS pass over Bengaluru" hits passes)
         if any(k in low for k in ["pass", "station", "goldstone", "bengaluru", "visibility"]):
