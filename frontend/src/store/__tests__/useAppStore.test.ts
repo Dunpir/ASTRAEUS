@@ -38,6 +38,8 @@ describe('useAppStore', () => {
     expect(useAppStore.getState().colorBlindPalette).toBe(true)
     expect(useAppStore.getState().themeMode).toBe('light')
     useAppStore.getState().setThemeMode('dark')
+    useAppStore.getState().setMajorDebrisOnly(true)
+    expect(useAppStore.getState().majorDebrisOnly).toBe(true)
   })
 
   it('selects, opens inspector, and tracks entity via selectAndTrackObject', () => {

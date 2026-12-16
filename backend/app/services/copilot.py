@@ -215,6 +215,7 @@ class CopilotService:
             "Only include actions the user requested. Allowed action objects: "
             '{"type":"navigate","route":"/control|/conjunctions|/planner|/kessler|/avoid|/weather|/constellation|/stations|/telemetry|/missions|/settings|/about","params":{}}, '
             '{"type":"set_layer","params":{"layer":"satellites|debris|orbits|allOrbits|groundStations|riskShells|dayNight|clouds|labels","value":true}}, '
+            '{"type":"set_debris_filter","params":{"majorOnly":true}}, '
             '{"type":"set_speed","params":{"speed":1|10|100|1000|10000}}, '
             '{"type":"set_playing","params":{"playing":true}}, '
             '{"type":"set_theme","params":{"mode":"light|dark"}}, '
@@ -242,6 +243,7 @@ class CopilotService:
         allowed_types = {
             "navigate",
             "set_layer",
+            "set_debris_filter",
             "set_speed",
             "set_playing",
             "set_theme",
@@ -404,6 +406,40 @@ class CopilotService:
                 intent="start_tour",
                 reply="Starting the 5-stop narrated Evaluator Tour across ASTRAEUS.",
                 actions=[CopilotAction(type="start_tour", params={})],
+            )
+
+        # Major / large debris filter ("show only major debris", "hide small debris", "show all debris")
+        if any(
+            kw in low
+            for kw in [
+                "major debris",
+                "big debris",
+                "large debris",
+                "small debris",
+                "minor debris",
+                "all debris",
+                "debris filter",
+            ]
+        ):
+            want_all = any(
+                w in low for w in ["all debris", "show small", "include small", "disable major", "reset debris"]
+            )
+            major_only = not want_all
+            return CopilotResponse(
+                intent="filter_major_debris",
+                reply=(
+                    "Filtered debris to show only major high-RCS objects (and hid small fragments) for a cleaner 3D view."
+                    if major_only
+                    else "Restored all 3,000 orbital debris objects including small fragments."
+                ),
+                actions=[
+                    CopilotAction(type="set_layer", params={"layer": "debris", "value": True}),
+                    CopilotAction(
+                        type="set_debris_filter",
+                        route="/control",
+                        params={"majorOnly": major_only},
+                    ),
+                ],
             )
 
         layer_resp = self._match_layer_toggle(low)

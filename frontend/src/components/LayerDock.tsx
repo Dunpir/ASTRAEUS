@@ -18,6 +18,8 @@ export function LayerDock() {
   const [open, setOpen] = useState(true)
   const layers = useAppStore((s) => s.layers)
   const toggleLayer = useAppStore((s) => s.toggleLayer)
+  const majorDebrisOnly = useAppStore((s) => s.majorDebrisOnly)
+  const setMajorDebrisOnly = useAppStore((s) => s.setMajorDebrisOnly)
 
   return (
     <div className="glass-panel pointer-events-auto w-60 rounded p-3">
@@ -42,36 +44,51 @@ export function LayerDock() {
           {LAYER_ITEMS.map((item) => {
             const active = layers[item.key]
             return (
-              <button
-                key={item.key}
-                type="button"
-                onClick={() => toggleLayer(item.key)}
-                className={`flex items-center justify-between rounded-sm px-2 py-1.5 text-left text-xs transition ${
-                  active
-                    ? 'bg-white/10 text-white'
-                    : 'text-[#9aa0a6] hover:bg-white/5 hover:text-white'
-                }`}
-              >
-                <span className="flex items-center gap-2">
-                  <span
-                    className={`h-2 w-2 rounded-full ${item.dotColor} ${
-                      active ? 'opacity-100' : 'opacity-25'
-                    }`}
-                  />
-                  {item.label}
-                </span>
-                <span
-                  className={`h-3.5 w-6 rounded-sm p-0.5 transition ${
-                    active ? 'bg-[#e4002b]' : 'bg-white/15'
+              <div key={item.key} className="flex flex-col">
+                <button
+                  type="button"
+                  onClick={() => toggleLayer(item.key)}
+                  className={`flex items-center justify-between rounded-sm px-2 py-1.5 text-left text-xs transition ${
+                    active
+                      ? 'bg-white/10 text-white'
+                      : 'text-[#9aa0a6] hover:bg-white/5 hover:text-white'
                   }`}
                 >
+                  <span className="flex items-center gap-2">
+                    <span
+                      className={`h-2 w-2 rounded-full ${item.dotColor} ${
+                        active ? 'opacity-100' : 'opacity-25'
+                      }`}
+                    />
+                    {item.key === 'debris' && majorDebrisOnly ? 'Major Debris Only' : item.label}
+                  </span>
                   <span
-                    className={`block h-2.5 w-2.5 rounded-sm bg-white transition-transform ${
-                      active ? 'translate-x-2.5' : 'translate-x-0 opacity-60'
+                    className={`h-3.5 w-6 rounded-sm p-0.5 transition ${
+                      active ? 'bg-[#e4002b]' : 'bg-white/15'
                     }`}
-                  />
-                </span>
-              </button>
+                  >
+                    <span
+                      className={`block h-2.5 w-2.5 rounded-sm bg-white transition-transform ${
+                        active ? 'translate-x-2.5' : 'translate-x-0 opacity-60'
+                      }`}
+                    />
+                  </span>
+                </button>
+                {item.key === 'debris' && active && (
+                  <button
+                    type="button"
+                    onClick={() => setMajorDebrisOnly(!majorDebrisOnly)}
+                    className={`mt-1 ml-3 flex items-center justify-between rounded-sm border px-2 py-1 text-[10px] font-semibold transition ${
+                      majorDebrisOnly
+                        ? 'border-[#fdb81e]/60 bg-[#fdb81e]/15 text-[#fdb81e]'
+                        : 'border-white/10 bg-black/50 text-[#9aa0a6] hover:text-white'
+                    }`}
+                  >
+                    <span>Filter: Major / Big Debris Only</span>
+                    <span>{majorDebrisOnly ? 'ON' : 'OFF'}</span>
+                  </button>
+                )}
+              </div>
             )
           })}
         </div>

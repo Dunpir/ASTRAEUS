@@ -59,6 +59,8 @@ interface AppState {
   layers: GlobeLayers
   toggleLayer: (key: keyof GlobeLayers) => void
   setLayer: (key: keyof GlobeLayers, value: boolean) => void
+  majorDebrisOnly: boolean
+  setMajorDebrisOnly: (v: boolean) => void
 
   // Quality & telemetry readout
   quality: QualityLevel
@@ -230,6 +232,8 @@ export const useAppStore = create<AppState>((set) => ({
   },
   toggleLayer: (key) => set((s) => ({ layers: { ...s.layers, [key]: !s.layers[key] } })),
   setLayer: (key, value) => set((s) => ({ layers: { ...s.layers, [key]: value } })),
+  majorDebrisOnly: false,
+  setMajorDebrisOnly: (majorDebrisOnly) => set({ majorDebrisOnly }),
 
   quality: 'high',
   setQuality: (quality) => set({ quality }),

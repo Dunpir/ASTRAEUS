@@ -60,6 +60,7 @@ export function CopilotDrawer() {
   const copilotOpen = useAppStore((s) => s.copilotOpen)
   const setCopilotOpen = useAppStore((s) => s.setCopilotOpen)
   const setLayer = useAppStore((s) => s.setLayer)
+  const setMajorDebrisOnly = useAppStore((s) => s.setMajorDebrisOnly)
   const setSpeed = useAppStore((s) => s.setSpeed)
   const setIsPlaying = useAppStore((s) => s.setIsPlaying)
   const selectAndTrackObject = useAppStore((s) => s.selectAndTrackObject)
@@ -148,6 +149,11 @@ export function CopilotDrawer() {
           setLayer(act.params.layer as keyof GlobeLayers, Boolean(act.params.value))
           if (location.pathname === '/') navigate('/control')
           actionTags.push(`Layer ${String(act.params.layer)} -> ${String(act.params.value)}`)
+        } else if (act.type === 'set_debris_filter') {
+          const majorOnly = Boolean(act.params.majorOnly)
+          setMajorDebrisOnly(majorOnly)
+          if (location.pathname === '/') navigate('/control')
+          actionTags.push(majorOnly ? 'Major Debris Only' : 'All 3,000 Debris')
         } else if (act.type === 'set_speed' && act.params.speed) {
           setSpeed(act.params.speed as SimSpeed)
           actionTags.push(`Speed ${String(act.params.speed)}x`)

@@ -220,3 +220,18 @@ def test_copilot_creator_always_lakshya_pundir(monkeypatch: object) -> None:
         assert f1.status_code == 200
         assert f1.json()["actions"][0]["type"] == "focus_object"
         assert "SAT-" in f1.json()["actions"][0]["params"]["object_id"]
+
+        d1 = client.post("/api/copilot", json={"message": "show only major debris"})
+        assert d1.status_code == 200
+        assert d1.json()["intent"] == "filter_major_debris"
+        assert any(
+            a["type"] == "set_debris_filter" and a["params"]["majorOnly"] is True
+            for a in d1.json()["actions"]
+        )
+
+        d2 = client.post("/api/copilot", json={"message": "show all debris"})
+        assert d2.status_code == 200
+        assert any(
+            a["type"] == "set_debris_filter" and a["params"]["majorOnly"] is False
+            for a in d2.json()["actions"]
+        )

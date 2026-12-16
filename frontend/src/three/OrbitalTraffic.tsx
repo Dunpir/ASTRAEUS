@@ -369,7 +369,7 @@ export function OrbitalTraffic({
       if (satHitRef.current) satHitRef.current.instanceMatrix.needsUpdate = true
     }
 
-    // 2. Update 3 Rubble Debris Archetypes with tumbling motion
+    // 2. Update 3 Rubble Debris Archetypes with tumbling motion (and optional Major-Debris-Only filter)
     const updateRubbleMesh = (
       mesh: THREE.InstancedMesh | null,
       indices: number[],
@@ -377,14 +377,28 @@ export function OrbitalTraffic({
     ) => {
       if (!mesh || !appState.layers.debris) return
       const selId = appState.selectedObjectId
+      const majorOnly = appState.majorDebrisOnly
       for (let i = 0; i < indices.length; i++) {
         const objIdx = indices[i]
+        const obj = buffer.objects[objIdx]
+        const isSel = obj.id === selId
+        const isMajor =
+          obj.object_type === 'Rocket Body' ||
+          obj.rcs_m2 >= 0.26 ||
+          obj.risk_level === 'high' ||
+          obj.risk_level === 'critical'
+        if (majorOnly && !isMajor && !isSel) {
+          dummy.position.set(0, 0, 0)
+          dummy.scale.set(0, 0, 0)
+          dummy.updateMatrix()
+          mesh.setMatrixAt(i, dummy.matrix)
+          continue
+        }
         const p = params[i]
         sampleObjectPosition(buffer, objIdx, tMs, tempVec)
         dummy.position.copy(tempVec)
         dummy.rotation.set(p.rx0 + spinTime * p.spinX, p.ry0 + spinTime * p.spinY, p.rz0)
-        const isSel = buffer.objects[objIdx].id === selId
-        const mult = isSel ? 2.4 : 1.0
+        const mult = isSel ? 2.6 : majorOnly ? 1.55 : 1.0
         dummy.scale.set(p.sx * mult, p.sy * mult, p.sz * mult)
         dummy.updateMatrix()
         mesh.setMatrixAt(i, dummy.matrix)
