@@ -205,19 +205,26 @@ export function SettingsPage() {
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/15 pb-3">
             <div className="flex items-center gap-2 text-sm font-bold text-white">
               <UserCheck className="h-4 w-4 text-[#e4002b]" />
-              About Us — ASTRAEUS / AstraGuard Project Lead
+              About Us — ASTRAEUS / AstraGuard Team
             </div>
             <span className="rounded-sm bg-[#0b3d91] px-2.5 py-0.5 font-mono-telemetry text-[10px] font-semibold uppercase text-white">
               AstraGuard Mission Systems
             </span>
           </div>
 
-          <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <div className="rounded-sm border border-white/15 bg-black p-3.5">
               <div className="font-mono-telemetry text-[10px] uppercase tracking-wider text-[#9aa0a6]">
                 Author &amp; Lead Developer
               </div>
               <div className="mt-1 text-sm font-bold text-white">Lakshya Pundir</div>
+            </div>
+
+            <div className="rounded-sm border border-white/15 bg-black p-3.5">
+              <div className="font-mono-telemetry text-[10px] uppercase tracking-wider text-[#9aa0a6]">
+                Team Member
+              </div>
+              <div className="mt-1 text-sm font-bold text-white">Sarthak Agarwal</div>
             </div>
 
             <a

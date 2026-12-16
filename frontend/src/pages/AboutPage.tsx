@@ -42,6 +42,15 @@ export function AboutPage() {
             . Everything runs 100% locally and offline with bundled TLEs, pre-trained ML/RL models,
             and deterministic physics engines.
           </p>
+          <div className="mt-3 flex flex-wrap items-center gap-3 font-mono-telemetry text-[11px] text-ink-muted">
+            <span>
+              <strong className="text-white">Lead Creator:</strong> Lakshya Pundir
+            </span>
+            <span className="text-white/25">|</span>
+            <span>
+              <strong className="text-white">Team Member:</strong> Sarthak Agarwal
+            </span>
+          </div>
         </div>
 
         {/* How It Works for Non-Experts */}

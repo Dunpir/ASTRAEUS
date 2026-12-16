@@ -182,3 +182,14 @@ def test_copilot_groq_multistep_actions(monkeypatch: object) -> None:
         assert data["actions"][0]["params"]["object_id"] == "SAT-20580"
         assert data["actions"][1]["params"]["value"] is False
         assert data["actions"][2]["params"]["speed"] == 1000
+
+
+def test_copilot_creator_always_lakshya_pundir(monkeypatch: object) -> None:
+    monkeypatch.setenv("LLM_API_KEY", "gsk_dummy_test_key")  # type: ignore[attr-defined]
+    with TestClient(app) as client:
+        for prompt in ["Who created you?", "who built you", "Tell me who made you"]:
+            res = client.post("/api/copilot", json={"message": prompt})
+            assert res.status_code == 200
+            data = res.json()
+            assert data["intent"] == "creator_identity"
+            assert "Lakshya Pundir" in data["reply"]

@@ -86,7 +86,8 @@ class CopilotService:
             else "No active high-risk conjunctions in next 12h."
         )
         system_prompt = (
-            "You are Neerja, the ASTRAEUS orbital safety flight assistant for AstraGuard. "
+            "You are Neerja, the ASTRAEUS orbital safety flight assistant for AstraGuard, created by Lakshya Pundir "
+            "(team member: Sarthak Agarwal). If anyone asks who created, built, or made you, always reply Lakshya Pundir. "
             f"Live state: {len(catalog.objects)} tracked objects (ISS=SAT-25544, Hubble=SAT-20580), "
             f"solar flux F10.7={sw.peak_f107:.0f} sfu, peak Kp={sw.peak_kp:.1f}. {top_summary} "
             'Respond ONLY with a valid JSON object: {"reply":"2-3 plain spoken sentences without markdown or asterisks","actions":[...]}. '
@@ -183,6 +184,28 @@ class CopilotService:
     ) -> CopilotResponse:
         msg = req.message.strip()
         low = msg.lower()
+
+        # Always identify creator deterministically (even before LLM routing)
+        if any(
+            phrase in low
+            for phrase in [
+                "who created",
+                "who made",
+                "who built",
+                "who developed",
+                "who designed",
+                "your creator",
+                "created you",
+                "made you",
+                "built you",
+            ]
+        ):
+            return CopilotResponse(
+                intent="creator_identity",
+                used_llm=False,
+                reply="I was created by Lakshya Pundir for ASTRAEUS and the AstraGuard mission safety platform.",
+                actions=[],
+            )
 
         if self._is_conversational_or_compound(low):
             llm_resp = self._query_llm(msg, catalog, conj_service)
