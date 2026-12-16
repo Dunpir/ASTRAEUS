@@ -209,6 +209,35 @@ class CopilotService:
             )
 
         if "himanshu" in low:
+            wants_detail = any(
+                w in low
+                for w in [
+                    "detail",
+                    "story",
+                    "full",
+                    "more",
+                    "explain",
+                    "lore",
+                    "tale",
+                    "describe",
+                    "history",
+                    "elaborate",
+                ]
+            )
+            if wants_detail:
+                return CopilotResponse(
+                    intent="easter_egg_himanshu_story",
+                    used_llm=False,
+                    reply=(
+                        "Legend says Himanshu Singla, the famous Panipat Yodha, once wandered into AstraGuard "
+                        "Mission Control looking for hot jalebi and accidentally calibrated the orbital radar with "
+                        "a single confident clap. When a rogue satellite drifted off course, the Panipat Yodha "
+                        "stared down the telemetry screen, took a dramatic sip of masala chai, and declared the "
+                        "orbit fixed—and SGP4 recalculated itself out of pure respect. Today, ground stations from "
+                        "Bengaluru to Goldstone keep emergency aloo parathas on standby whenever Himanshu is on watch!"
+                    ),
+                    actions=[],
+                )
             return CopilotResponse(
                 intent="easter_egg_himanshu",
                 used_llm=False,
