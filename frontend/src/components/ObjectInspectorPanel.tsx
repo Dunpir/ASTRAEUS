@@ -18,9 +18,9 @@ export function ObjectInspectorPanel({ objects }: ObjectInspectorPanelProps) {
   const rightPanelOpen = useAppStore((s) => s.rightPanelOpen)
   const setRightPanelOpen = useAppStore((s) => s.setRightPanelOpen)
   const selectedObjectId = useAppStore((s) => s.selectedObjectId)
-  const setSelectedObjectId = useAppStore((s) => s.setSelectedObjectId)
   const trackingObjectId = useAppStore((s) => s.trackingObjectId)
   const setTrackingObjectId = useAppStore((s) => s.setTrackingObjectId)
+  const selectAndTrackObject = useAppStore((s) => s.selectAndTrackObject)
   const selectedTelemetry = useAppStore((s) => s.selectedTelemetry)
   const units = useAppStore((s) => s.units)
   const distFactor = units === 'mi' ? 0.621371 : 1
@@ -217,7 +217,7 @@ export function ObjectInspectorPanel({ objects }: ObjectInspectorPanelProps) {
               <button
                 key={obj.id}
                 type="button"
-                onClick={() => setSelectedObjectId(obj.id)}
+                onClick={() => selectAndTrackObject(obj.id)}
                 className={`flex w-full items-center justify-between rounded-sm border px-2.5 py-2 text-left transition ${
                   selected
                     ? 'neon-border-active bg-white/10'

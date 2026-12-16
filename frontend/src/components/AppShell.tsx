@@ -66,6 +66,7 @@ export function AppShell({ objects = [], isBackendOnline = true, children }: App
   const setSearchQuery = useAppStore((s) => s.setSearchQuery)
   const setSelectedObjectId = useAppStore((s) => s.setSelectedObjectId)
   const setTrackingObjectId = useAppStore((s) => s.setTrackingObjectId)
+  const selectAndTrackObject = useAppStore((s) => s.selectAndTrackObject)
 
   const copilotOpen = useAppStore((s) => s.copilotOpen)
   const setCopilotOpen = useAppStore((s) => s.setCopilotOpen)
@@ -293,8 +294,7 @@ export function AppShell({ objects = [], isBackendOnline = true, children }: App
                     key={obj.id}
                     type="button"
                     onMouseDown={() => {
-                      setSelectedObjectId(obj.id)
-                      setTrackingObjectId(obj.id)
+                      selectAndTrackObject(obj.id)
                       setSearchQuery('')
                       setSearchFocused(false)
                     }}

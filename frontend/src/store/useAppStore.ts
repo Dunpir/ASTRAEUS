@@ -44,9 +44,11 @@ interface AppState {
   // Selection & tracking
   selectedObjectId: string | null
   trackingObjectId: string | null
+  trackFocusNonce: number
   searchQuery: string
   setSelectedObjectId: (id: string | null) => void
   setTrackingObjectId: (id: string | null) => void
+  selectAndTrackObject: (id: string) => void
   setSearchQuery: (q: string) => void
 
   // UI panels & layers
@@ -187,6 +189,7 @@ export const useAppStore = create<AppState>((set) => ({
 
   selectedObjectId: 'SAT-25544',
   trackingObjectId: null,
+  trackFocusNonce: 0,
   searchQuery: '',
   setSelectedObjectId: (id) =>
     set((s) => ({
@@ -194,7 +197,20 @@ export const useAppStore = create<AppState>((set) => ({
       rightPanelOpen: id !== null ? true : s.rightPanelOpen,
       trackingObjectId: id === null ? null : s.trackingObjectId === id ? id : null,
     })),
-  setTrackingObjectId: (id) => set({ trackingObjectId: id }),
+  setTrackingObjectId: (id) =>
+    set((s) => ({
+      trackingObjectId: id,
+      focusedConjunction: id ? null : s.focusedConjunction,
+      trackFocusNonce: id ? s.trackFocusNonce + 1 : s.trackFocusNonce,
+    })),
+  selectAndTrackObject: (id) =>
+    set((s) => ({
+      selectedObjectId: id,
+      trackingObjectId: id,
+      rightPanelOpen: true,
+      focusedConjunction: null,
+      trackFocusNonce: s.trackFocusNonce + 1,
+    })),
   setSearchQuery: (q) => set({ searchQuery: q }),
 
   rightPanelOpen: true,

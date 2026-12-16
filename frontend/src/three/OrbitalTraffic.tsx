@@ -71,7 +71,7 @@ export function OrbitalTraffic({
   const layers = useAppStore((s) => s.layers)
   const colorBlindPalette = useAppStore((s) => s.colorBlindPalette)
   const selectedObjectId = useAppStore((s) => s.selectedObjectId)
-  const setSelectedObjectId = useAppStore((s) => s.setSelectedObjectId)
+  const selectAndTrackObject = useAppStore((s) => s.selectAndTrackObject)
   const setSelectedTelemetry = useAppStore((s) => s.setSelectedTelemetry)
 
   const dummy = useMemo(() => new THREE.Object3D(), [])
@@ -410,14 +410,25 @@ export function OrbitalTraffic({
         .filter(({ obj }) => FLAGSHIP_NAMES.has(obj.name) && obj.id !== selectedObjectId)
     : []
 
-  const makeClickHandler = (indices: number[]) => (e: ThreeEvent<MouseEvent>) => {
+  const makeSelectHandler = (indices: number[]) => (e: ThreeEvent<MouseEvent>) => {
     if (!interactive || e.instanceId === undefined) return
     e.stopPropagation()
     const objIdx = indices[e.instanceId]
     if (objIdx !== undefined) {
-      setSelectedObjectId(buffer.objects[objIdx].id)
+      selectAndTrackObject(buffer.objects[objIdx].id)
     }
   }
+
+  const pointerHandlers = interactive
+    ? {
+        onPointerOver: () => {
+          document.body.style.cursor = 'pointer'
+        },
+        onPointerOut: () => {
+          document.body.style.cursor = 'auto'
+        },
+      }
+    : {}
 
   return (
     <group>
@@ -427,7 +438,9 @@ export function OrbitalTraffic({
           <instancedMesh
             ref={satBusRef}
             args={[assets.busGeo, undefined, partitioned.regularSatIndices.length]}
-            onClick={makeClickHandler(partitioned.regularSatIndices)}
+            onClick={makeSelectHandler(partitioned.regularSatIndices)}
+            onDoubleClick={makeSelectHandler(partitioned.regularSatIndices)}
+            {...pointerHandlers}
             frustumCulled={false}
           >
             <meshStandardMaterial metalness={0.85} roughness={0.28} />
@@ -436,7 +449,9 @@ export function OrbitalTraffic({
           <instancedMesh
             ref={satWingsRef}
             args={[assets.wingsGeo, undefined, partitioned.regularSatIndices.length]}
-            onClick={makeClickHandler(partitioned.regularSatIndices)}
+            onClick={makeSelectHandler(partitioned.regularSatIndices)}
+            onDoubleClick={makeSelectHandler(partitioned.regularSatIndices)}
+            {...pointerHandlers}
             frustumCulled={false}
           >
             <meshStandardMaterial
@@ -452,6 +467,9 @@ export function OrbitalTraffic({
           <instancedMesh
             ref={satDishRef}
             args={[assets.dishGeo, undefined, partitioned.regularSatIndices.length]}
+            onClick={makeSelectHandler(partitioned.regularSatIndices)}
+            onDoubleClick={makeSelectHandler(partitioned.regularSatIndices)}
+            {...pointerHandlers}
             frustumCulled={false}
           >
             <meshStandardMaterial color="#e2e8f0" metalness={0.75} roughness={0.25} />
@@ -460,6 +478,9 @@ export function OrbitalTraffic({
           <instancedMesh
             ref={satBeaconRef}
             args={[undefined, undefined, partitioned.regularSatIndices.length]}
+            onClick={makeSelectHandler(partitioned.regularSatIndices)}
+            onDoubleClick={makeSelectHandler(partitioned.regularSatIndices)}
+            {...pointerHandlers}
             frustumCulled={false}
           >
             <sphereGeometry args={[0.0042, 6, 6]} />
@@ -478,7 +499,7 @@ export function OrbitalTraffic({
             solarTex={assets.solarTex}
             isSelected={buffer.objects[objIdx].id === selectedObjectId}
             onSelect={() => {
-              if (interactive) setSelectedObjectId(buffer.objects[objIdx].id)
+              if (interactive) selectAndTrackObject(buffer.objects[objIdx].id)
             }}
           />
         ))}
@@ -493,7 +514,7 @@ export function OrbitalTraffic({
             solarTex={assets.solarTex}
             isSelected={buffer.objects[objIdx].id === selectedObjectId}
             onSelect={() => {
-              if (interactive) setSelectedObjectId(buffer.objects[objIdx].id)
+              if (interactive) selectAndTrackObject(buffer.objects[objIdx].id)
             }}
           />
         ))}
@@ -505,7 +526,9 @@ export function OrbitalTraffic({
             <instancedMesh
               ref={shardMeshRef}
               args={[assets.shardGeo, undefined, partitioned.shardIndices.length]}
-              onClick={makeClickHandler(partitioned.shardIndices)}
+              onClick={makeSelectHandler(partitioned.shardIndices)}
+              onDoubleClick={makeSelectHandler(partitioned.shardIndices)}
+              {...pointerHandlers}
               frustumCulled={false}
             >
               <meshStandardMaterial metalness={0.78} roughness={0.48} flatShading />
@@ -516,7 +539,9 @@ export function OrbitalTraffic({
             <instancedMesh
               ref={chunkMeshRef}
               args={[assets.chunkGeo, undefined, partitioned.chunkIndices.length]}
-              onClick={makeClickHandler(partitioned.chunkIndices)}
+              onClick={makeSelectHandler(partitioned.chunkIndices)}
+              onDoubleClick={makeSelectHandler(partitioned.chunkIndices)}
+              {...pointerHandlers}
               frustumCulled={false}
             >
               <meshStandardMaterial metalness={0.7} roughness={0.55} flatShading />
@@ -527,7 +552,9 @@ export function OrbitalTraffic({
             <instancedMesh
               ref={rocketMeshRef}
               args={[assets.rocketGeo, undefined, partitioned.rocketIndices.length]}
-              onClick={makeClickHandler(partitioned.rocketIndices)}
+              onClick={makeSelectHandler(partitioned.rocketIndices)}
+              onDoubleClick={makeSelectHandler(partitioned.rocketIndices)}
+              {...pointerHandlers}
               frustumCulled={false}
             >
               <meshStandardMaterial metalness={0.82} roughness={0.38} flatShading />
@@ -670,6 +697,16 @@ function SpaceStationNode({
         e.stopPropagation()
         onSelect()
       }}
+      onDoubleClick={(e) => {
+        e.stopPropagation()
+        onSelect()
+      }}
+      onPointerOver={() => {
+        document.body.style.cursor = 'pointer'
+      }}
+      onPointerOut={() => {
+        document.body.style.cursor = 'auto'
+      }}
     >
       {/* Integrated Backbone Truss */}
       <mesh>
@@ -798,6 +835,16 @@ function HubbleNode({
       onClick={(e) => {
         e.stopPropagation()
         onSelect()
+      }}
+      onDoubleClick={(e) => {
+        e.stopPropagation()
+        onSelect()
+      }}
+      onPointerOver={() => {
+        document.body.style.cursor = 'pointer'
+      }}
+      onPointerOut={() => {
+        document.body.style.cursor = 'auto'
       }}
     >
       {/* Main Silver Optical Telescope Barrel */}

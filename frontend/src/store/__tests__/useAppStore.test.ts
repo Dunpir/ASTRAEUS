@@ -39,4 +39,14 @@ describe('useAppStore', () => {
     expect(useAppStore.getState().themeMode).toBe('light')
     useAppStore.getState().setThemeMode('dark')
   })
+
+  it('selects, opens inspector, and tracks entity via selectAndTrackObject', () => {
+    useAppStore.setState({ selectedObjectId: null, trackingObjectId: null, rightPanelOpen: false })
+    useAppStore.getState().selectAndTrackObject('SAT-20580')
+    const st = useAppStore.getState()
+    expect(st.selectedObjectId).toBe('SAT-20580')
+    expect(st.trackingObjectId).toBe('SAT-20580')
+    expect(st.rightPanelOpen).toBe(true)
+    expect(st.trackFocusNonce).toBeGreaterThan(0)
+  })
 })

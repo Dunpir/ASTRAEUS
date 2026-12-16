@@ -24,10 +24,15 @@ interface CameraRigProps {
 function CameraRig({ mode, buffer, controlsRef }: CameraRigProps) {
   const { camera } = useThree()
   const trackingObjectId = useAppStore((s) => s.trackingObjectId)
+  const trackFocusNonce = useAppStore((s) => s.trackFocusNonce)
   const focusedConjunction = useAppStore((s) => s.focusedConjunction)
   const focusTriggerNonce = useAppStore((s) => s.focusTriggerNonce)
   const flyInProgress = useRef(0)
   const prevTargetPos = useRef<THREE.Vector3 | null>(null)
+  const trackFlyProgress = useRef(1)
+  const trackFlyStartOffset = useRef(new THREE.Vector3())
+  const trackFlyEndOffset = useRef(new THREE.Vector3())
+  const trackOffsetScratch = useRef(new THREE.Vector3())
   const conjFlyTarget = useRef<THREE.Vector3 | null>(null)
   const conjCamPos = useRef<THREE.Vector3 | null>(null)
   const tempPos = useRef(new THREE.Vector3())
@@ -43,7 +48,14 @@ function CameraRig({ mode, buffer, controlsRef }: CameraRigProps) {
 
   useEffect(() => {
     prevTargetPos.current = null
-  }, [trackingObjectId])
+    if (trackingObjectId) {
+      conjFlyTarget.current = null
+      conjCamPos.current = null
+      trackFlyProgress.current = 0
+    } else {
+      trackFlyProgress.current = 1
+    }
+  }, [trackingObjectId, trackFocusNonce])
 
   useEffect(() => {
     if (focusTriggerNonce > 0 && focusedConjunction) {
@@ -100,21 +112,36 @@ function CameraRig({ mode, buffer, controlsRef }: CameraRigProps) {
       return
     }
 
-    // Track mode: keep camera orbiting smoothly around the tracked satellite
+    // Track mode: fly smoothly toward the selected entity and continuously follow its orbit
     if (mode === 'control' && trackingObjectId && buffer && controlsRef.current) {
       const idx = buffer.idToIndex.get(trackingObjectId)
       if (idx !== undefined) {
         const tMs = useAppStore.getState().simTimeMs
         sampleObjectPosition(buffer, idx, tMs, tempPos.current)
-        if (prevTargetPos.current) {
+        if (!prevTargetPos.current) {
+          trackFlyStartOffset.current.copy(camera.position).sub(tempPos.current)
+          trackFlyEndOffset.current
+            .copy(tempPos.current)
+            .normalize()
+            .multiplyScalar(0.58)
+            .add(new THREE.Vector3(0.22, 0.16, 0.22))
+          prevTargetPos.current = tempPos.current.clone()
+        } else if (trackFlyProgress.current < 1) {
+          trackFlyProgress.current = Math.min(1, trackFlyProgress.current + delta * 2.1)
+          const ease = 1 - Math.pow(1 - trackFlyProgress.current, 3)
+          trackOffsetScratch.current.lerpVectors(
+            trackFlyStartOffset.current,
+            trackFlyEndOffset.current,
+            ease
+          )
+          camera.position.copy(tempPos.current).add(trackOffsetScratch.current)
+          prevTargetPos.current.copy(tempPos.current)
+        } else {
           const shift = tempPos.current.clone().sub(prevTargetPos.current)
           camera.position.add(shift)
-        } else {
-          const offset = tempPos.current.clone().normalize().multiplyScalar(1.35)
-          camera.position.copy(tempPos.current).add(offset)
+          prevTargetPos.current.copy(tempPos.current)
         }
-        controlsRef.current.target.lerp(tempPos.current, 0.25)
-        prevTargetPos.current = tempPos.current.clone()
+        controlsRef.current.target.lerp(tempPos.current, 0.3)
       }
     } else if (
       mode === 'control' &&
