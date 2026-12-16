@@ -62,8 +62,12 @@ export function CopilotDrawer() {
   const setLayer = useAppStore((s) => s.setLayer)
   const setSpeed = useAppStore((s) => s.setSpeed)
   const setIsPlaying = useAppStore((s) => s.setIsPlaying)
-  const setSelectedObjectId = useAppStore((s) => s.setSelectedObjectId)
+  const selectAndTrackObject = useAppStore((s) => s.selectAndTrackObject)
   const setTrackingObjectId = useAppStore((s) => s.setTrackingObjectId)
+  const setThemeMode = useAppStore((s) => s.setThemeMode)
+  const jumpToEpochNow = useAppStore((s) => s.jumpToEpochNow)
+  const toggleDirection = useAppStore((s) => s.toggleDirection)
+  const startEvaluatorTour = useAppStore((s) => s.startEvaluatorTour)
   const triggerConjunctionFlyTo = useAppStore((s) => s.triggerConjunctionFlyTo)
   const setAvoidanceConjunctionId = useAppStore((s) => s.setAvoidanceConjunctionId)
   const setPlannerPreset = useAppStore((s) => s.setPlannerPreset)
@@ -142,6 +146,7 @@ export function CopilotDrawer() {
       for (const act of res.actions) {
         if (act.type === 'set_layer' && act.params.layer) {
           setLayer(act.params.layer as keyof GlobeLayers, Boolean(act.params.value))
+          if (location.pathname === '/') navigate('/control')
           actionTags.push(`Layer ${String(act.params.layer)} -> ${String(act.params.value)}`)
         } else if (act.type === 'set_speed' && act.params.speed) {
           setSpeed(act.params.speed as SimSpeed)
@@ -149,6 +154,22 @@ export function CopilotDrawer() {
         } else if (act.type === 'set_playing') {
           setIsPlaying(Boolean(act.params.playing))
           actionTags.push(act.params.playing ? 'Resumed' : 'Paused')
+        } else if (act.type === 'set_theme' && act.params.mode) {
+          const mode = String(act.params.mode) === 'light' ? 'light' : 'dark'
+          setThemeMode(mode)
+          actionTags.push(`Theme ${mode}`)
+        } else if (act.type === 'set_direction') {
+          toggleDirection()
+          actionTags.push('Reversed Time')
+        } else if (act.type === 'jump_to_now') {
+          jumpToEpochNow()
+          actionTags.push('Reset to Epoch')
+        } else if (act.type === 'stop_tracking') {
+          setTrackingObjectId(null)
+          actionTags.push('Focused Earth')
+        } else if (act.type === 'start_tour') {
+          startEvaluatorTour()
+          actionTags.push('Started Evaluator Tour')
         } else if (act.type === 'focus_conjunction' && act.params.conjunction) {
           triggerConjunctionFlyTo(act.params.conjunction as ConjunctionEvent)
           if (act.route && location.pathname !== act.route) navigate(act.route)
@@ -179,10 +200,9 @@ export function CopilotDrawer() {
           actionTags.push('Triggered Kessler Sim')
         } else if (act.type === 'focus_object' && act.params.object_id) {
           const oid = String(act.params.object_id)
-          setSelectedObjectId(oid)
-          setTrackingObjectId(oid)
+          selectAndTrackObject(oid)
           if (act.route && location.pathname !== act.route) navigate(act.route)
-          actionTags.push(`Tracking ${oid}`)
+          actionTags.push(`Focusing & Tracking ${oid}`)
         } else if (act.type === 'navigate' && act.route) {
           navigate(act.route)
           actionTags.push(`Navigated to ${act.route}`)

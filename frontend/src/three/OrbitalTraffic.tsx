@@ -59,6 +59,7 @@ export function OrbitalTraffic({
   const satWingsRef = useRef<THREE.InstancedMesh>(null)
   const satDishRef = useRef<THREE.InstancedMesh>(null)
   const satBeaconRef = useRef<THREE.InstancedMesh>(null)
+  const satHitRef = useRef<THREE.InstancedMesh>(null)
 
   // 3 distinct procedural rubble archetypes for 3,000 debris objects
   const shardMeshRef = useRef<THREE.InstancedMesh>(null)
@@ -95,6 +96,7 @@ export function OrbitalTraffic({
       shardGeo: createJaggedShardGeometry(),
       chunkGeo: createRubbleChunkGeometry(),
       rocketGeo: createRocketBodyGeometry(),
+      hitSphereGeo: new THREE.SphereGeometry(0.052, 8, 8),
     }
   }, [])
 
@@ -107,6 +109,7 @@ export function OrbitalTraffic({
       assets.shardGeo.dispose()
       assets.chunkGeo.dispose()
       assets.rocketGeo.dispose()
+      assets.hitSphereGeo.dispose()
     }
   }, [assets])
 
@@ -179,6 +182,24 @@ export function OrbitalTraffic({
       rocket: buildParams(partitioned.rocketIndices),
     }
   }, [partitioned])
+
+  // Assign wide bounding spheres so dynamic InstancedMesh raycasting covers full orbital shells
+  useEffect(() => {
+    const wideSphere = new THREE.Sphere(new THREE.Vector3(0, 0, 0), 50)
+    const meshes = [
+      satBusRef.current,
+      satWingsRef.current,
+      satDishRef.current,
+      satBeaconRef.current,
+      satHitRef.current,
+      shardMeshRef.current,
+      chunkMeshRef.current,
+      rocketMeshRef.current,
+    ]
+    for (const m of meshes) {
+      if (m) m.boundingSphere = wideSphere
+    }
+  }, [buffer, partitioned, layers.satellites, layers.debris])
 
   // Assign realistic PBR colors (Kapton gold / titanium bus + metallic/risk-tinted rubble)
   useEffect(() => {
@@ -333,6 +354,7 @@ export function OrbitalTraffic({
         satBusRef.current.setMatrixAt(i, dummy.matrix)
         satWingsRef.current.setMatrixAt(i, dummy.matrix)
         satDishRef.current.setMatrixAt(i, dummy.matrix)
+        satHitRef.current?.setMatrixAt(i, dummy.matrix)
 
         // Small beacon tip offset along +Z nose
         beaconDummy.position.copy(tempVec).addScaledVector(fwdVec, 0.013 * (isSel ? 1.85 : 1.0))
@@ -344,6 +366,7 @@ export function OrbitalTraffic({
       satWingsRef.current.instanceMatrix.needsUpdate = true
       satDishRef.current.instanceMatrix.needsUpdate = true
       satBeaconRef.current.instanceMatrix.needsUpdate = true
+      if (satHitRef.current) satHitRef.current.instanceMatrix.needsUpdate = true
     }
 
     // 2. Update 3 Rubble Debris Archetypes with tumbling motion
@@ -486,6 +509,20 @@ export function OrbitalTraffic({
             <sphereGeometry args={[0.0042, 6, 6]} />
             <meshBasicMaterial toneMapped={false} />
           </instancedMesh>
+
+          {/* Invisible enlarged picking spheres so clicking/double-clicking moving satellites is effortless */}
+          {interactive && (
+            <instancedMesh
+              ref={satHitRef}
+              args={[assets.hitSphereGeo, undefined, partitioned.regularSatIndices.length]}
+              onClick={makeSelectHandler(partitioned.regularSatIndices)}
+              onDoubleClick={makeSelectHandler(partitioned.regularSatIndices)}
+              {...pointerHandlers}
+              frustumCulled={false}
+            >
+              <meshBasicMaterial transparent opacity={0} depthWrite={false} colorWrite={false} />
+            </instancedMesh>
+          )}
         </group>
       )}
 
@@ -598,7 +635,7 @@ export function OrbitalTraffic({
       {/* Peak Debris Congestion Risk Shells (800 km & 1400 km) */}
       {layers.riskShells && (
         <group>
-          <mesh>
+          <mesh raycast={() => null}>
             <sphereGeometry args={[SCENE_EARTH_RADIUS + 800 * KM_TO_SCENE, 40, 28]} />
             <meshBasicMaterial
               color="#ef4444"
@@ -608,7 +645,7 @@ export function OrbitalTraffic({
               depthWrite={false}
             />
           </mesh>
-          <mesh>
+          <mesh raycast={() => null}>
             <sphereGeometry args={[SCENE_EARTH_RADIUS + 1400 * KM_TO_SCENE, 36, 24]} />
             <meshBasicMaterial
               color="#f59e0b"
@@ -624,7 +661,7 @@ export function OrbitalTraffic({
       {/* Selected Object Highlight Ring, Nadir Ground-Track Beam & Label */}
       {selectedObj && (
         <>
-          <mesh ref={selectedRingRef}>
+          <mesh ref={selectedRingRef} raycast={() => null}>
             <ringGeometry args={[0.055, 0.068, 28]} />
             <meshBasicMaterial color="#e4002b" side={THREE.DoubleSide} toneMapped={false} />
           </mesh>
@@ -644,7 +681,14 @@ export function OrbitalTraffic({
 
       {/* Flagship Satellite Labels */}
       {flagshipSatellites.map(({ idx, obj }) => (
-        <FlagshipLabel key={obj.id} buffer={buffer} objIndex={idx} name={obj.name} />
+        <FlagshipLabel
+          key={obj.id}
+          buffer={buffer}
+          objIndex={idx}
+          name={obj.name}
+          interactive={interactive}
+          onSelect={() => selectAndTrackObject(obj.id)}
+        />
       ))}
     </group>
   )
@@ -708,6 +752,10 @@ function SpaceStationNode({
         document.body.style.cursor = 'auto'
       }}
     >
+      <mesh>
+        <sphereGeometry args={[0.065, 8, 8]} />
+        <meshBasicMaterial transparent opacity={0} depthWrite={false} colorWrite={false} />
+      </mesh>
       {/* Integrated Backbone Truss */}
       <mesh>
         <boxGeometry args={[0.115, 0.004, 0.004]} />
@@ -763,10 +811,14 @@ function FlagshipLabel({
   buffer,
   objIndex,
   name,
+  interactive,
+  onSelect,
 }: {
   buffer: PropagationBuffer
   objIndex: number
   name: string
+  interactive: boolean
+  onSelect: () => void
 }) {
   const groupRef = useRef<THREE.Group>(null)
   const tmp = useMemo(() => new THREE.Vector3(), [])
@@ -780,10 +832,27 @@ function FlagshipLabel({
 
   return (
     <group ref={groupRef}>
-      <Html distanceFactor={12} zIndexRange={[10, 0]} className="pointer-events-none">
-        <div className="whitespace-nowrap rounded border border-white/15 bg-black/80 px-1.5 py-0.5 font-mono text-[9px] text-ink-primary/90">
+      <Html
+        distanceFactor={12}
+        zIndexRange={[10, 0]}
+        className={interactive ? 'pointer-events-auto' : 'pointer-events-none'}
+      >
+        <button
+          type="button"
+          onClick={(e) => {
+            if (!interactive) return
+            e.stopPropagation()
+            onSelect()
+          }}
+          onDoubleClick={(e) => {
+            if (!interactive) return
+            e.stopPropagation()
+            onSelect()
+          }}
+          className="cursor-pointer whitespace-nowrap rounded border border-white/25 bg-black/85 px-1.5 py-0.5 font-mono text-[9px] text-white transition hover:border-[#e4002b] hover:bg-[#0b3d91]"
+        >
           {name}
-        </div>
+        </button>
       </Html>
     </group>
   )
@@ -847,6 +916,10 @@ function HubbleNode({
         document.body.style.cursor = 'auto'
       }}
     >
+      <mesh>
+        <sphereGeometry args={[0.055, 8, 8]} />
+        <meshBasicMaterial transparent opacity={0} depthWrite={false} colorWrite={false} />
+      </mesh>
       {/* Main Silver Optical Telescope Barrel */}
       <mesh rotation={[Math.PI / 2, 0, 0]}>
         <cylinderGeometry args={[0.0085, 0.009, 0.042, 12]} />
@@ -918,12 +991,12 @@ function NadirGroundBeam({ buffer, objId }: { buffer: PropagationBuffer; objId: 
 
   return (
     <group>
-      <mesh ref={beamRef}>
+      <mesh ref={beamRef} raycast={() => null}>
         <cylinderGeometry args={[0.002, 0.002, 1, 6]} />
         <meshBasicMaterial color="#e4002b" transparent opacity={0.55} depthWrite={false} />
       </mesh>
       {/* Translucent Sensor Swath FOV Cone */}
-      <mesh ref={coneRef}>
+      <mesh ref={coneRef} raycast={() => null}>
         <coneGeometry args={[1, 1, 24, 1, true]} />
         <meshBasicMaterial
           color="#1c64f2"
@@ -933,7 +1006,7 @@ function NadirGroundBeam({ buffer, objId }: { buffer: PropagationBuffer; objId: 
           depthWrite={false}
         />
       </mesh>
-      <mesh ref={footprintRef}>
+      <mesh ref={footprintRef} raycast={() => null}>
         <ringGeometry args={[0.036, 0.042, 32]} />
         <meshBasicMaterial
           color="#e4002b"

@@ -17,6 +17,110 @@ from app.services.spaceweather import space_weather_service
 class CopilotService:
     """Translates natural-language mission commands into grounded telemetry replies + UI actions."""
 
+    def _find_matching_object(self, low: str, catalog: CatalogService):
+        """Match any satellite or debris object by NORAD ID, alias, or name substring."""
+        aliases = {
+            "iss": "ISS (ZARYA)",
+            "zarya": "ISS (ZARYA)",
+            "space station": "ISS (ZARYA)",
+            "hubble": "HST (HUBBLE)",
+            "hst": "HST (HUBBLE)",
+            "tiangong": "CSS (TIANHE)",
+            "tianhe": "CSS (TIANHE)",
+            "css": "CSS (TIANHE)",
+        }
+        for alias, target_name in aliases.items():
+            if re.search(rf"\b{re.escape(alias)}\b", low):
+                hit = next((o for o in catalog.objects if target_name in o.name.upper()), None)
+                if hit:
+                    return hit
+
+        norad_match = re.search(r"\b(\d{4,6})\b", low)
+        if norad_match:
+            nid = int(norad_match.group(1))
+            hit = next((o for o in catalog.objects if o.norad_id == nid), None)
+            if hit:
+                return hit
+
+        # Clean command verbs & generic filler words to extract object query
+        cleaned = re.sub(
+            r"\b(please|can you|ai|copilot|neerja|focus on|focus|track|follow|select|zoom to|zoom in on|zoom on|locate|find|show|view|the|a|an|on|to|in|satellite|sat|spacecraft|object)\b",
+            " ",
+            low,
+        )
+        tokens = [t for t in re.split(r"[\s\-_/]+", cleaned) if len(t) >= 2]
+        if not tokens:
+            return None
+
+        best_obj = None
+        best_score = 0
+        wants_debris = "debris" in low
+        for obj in catalog.objects:
+            if not wants_debris and obj.category != "satellite":
+                continue
+            name_low = obj.name.lower()
+            score = sum(2 if t in name_low else 0 for t in tokens)
+            if score > 0 and " ".join(tokens) in name_low:
+                score += 4
+            if score > best_score:
+                best_score = score
+                best_obj = obj
+        return best_obj if best_score >= 2 else None
+
+    def _match_layer_toggle(self, low: str) -> CopilotResponse | None:
+        """Handle enable/disable/show/hide/turn on/turn off commands across all 9 3D globe layers."""
+        has_on = any(w in low for w in ["enable", "show", "turn on", "activate", "switch on", "display", "restore"])
+        has_off = any(w in low for w in ["disable", "hide", "turn off", "deactivate", "switch off", "remove"])
+        is_night_kw = any(k in low for k in ["night mode", "day/night", "terminator", "daylight"])
+        if not (has_on or has_off or is_night_kw):
+            return None
+
+        turn_on = False if has_off else True
+        if is_night_kw and ("daylight" in low or "off" in low):
+            turn_on = False
+
+        if "all layer" in low or "everything" in low:
+            all_keys = [
+                "satellites",
+                "debris",
+                "orbits",
+                "groundStations",
+                "dayNight",
+                "clouds",
+                "labels",
+            ]
+            return CopilotResponse(
+                intent="toggle_all_layers",
+                reply=f"{'Enabled' if turn_on else 'Disabled'} all standard 3D globe visibility layers.",
+                actions=[
+                    CopilotAction(type="set_layer", route="/control", params={"layer": k, "value": turn_on})
+                    for k in all_keys
+                ],
+            )
+
+        layer_table: list[tuple[str, list[str], str]] = [
+            ("allOrbits", ["all orbit", "all orbits"], "all satellite orbit trails"),
+            ("groundStations", ["ground station", "ground stations", "stations"], "ground stations"),
+            ("riskShells", ["risk shell", "risk shells", "congestion shell", "shells"], "debris congestion risk shells"),
+            ("dayNight", ["day/night", "day night", "night mode", "terminator", "city lights"], "Earth day/night terminator"),
+            ("debris", ["debris", "rubble", "junk", "fragments"], "3,000 orbital debris objects"),
+            ("satellites", ["satellites", "satellite", "sats", "spacecraft"], "active satellites"),
+            ("orbits", ["orbit lines", "orbit trail", "orbits", "orbit", "trail"], "selected orbit trail"),
+            ("clouds", ["clouds", "cloud"], "Earth cloud layer"),
+            ("labels", ["labels", "label", "tags", "names"], "3D viewport labels"),
+        ]
+        # Avoid intercepting "focus/show satellite <name>" as toggling satellites layer unless plural/enable/disable
+        for key, keywords, desc in layer_table:
+            if any(kw in low for kw in keywords):
+                if key == "satellites" and not any(w in low for w in ["satellites", "enable", "disable", "hide", "turn on", "turn off"]):
+                    continue
+                return CopilotResponse(
+                    intent=f"toggle_{key}",
+                    reply=f"{'Enabled' if turn_on else 'Disabled'} {desc} on the 3D globe.",
+                    actions=[CopilotAction(type="set_layer", params={"layer": key, "value": turn_on})],
+                )
+        return None
+
     def _is_conversational_or_compound(self, low: str) -> bool:
         """Route conceptual questions and compound multi-step commands to the configured LLM."""
         if not os.getenv("LLM_API_KEY", "").strip():
@@ -50,7 +154,17 @@ class CopilotService:
             "station",
             "pass",
             "conjunction",
-            "orbit",
+            "clouds",
+            "labels",
+            "shell",
+            "starlink",
+            "gps",
+            "noaa",
+            "terra",
+            "satellites",
+            "light mode",
+            "dark mode",
+            "focus",
         ]
         if " and " in low or " then " in low or "," in low:
             hits = sum(1 for term in cmd_terms if term in low)
@@ -79,6 +193,12 @@ class CopilotService:
         conj = conj_service.detect(catalog, window_hours=12.0, threshold_km=10.0)
         top_conj = conj.events[0] if conj.events else None
         sw = space_weather_service.get_forecast(catalog, satellite_id="SAT-25544", storm_mode=False)
+        matched_sat = self._find_matching_object(msg.lower(), catalog)
+        matched_hint = (
+            f" User likely refers to {matched_sat.name} (id={matched_sat.id}, NORAD={matched_sat.norad_id})."
+            if matched_sat
+            else ""
+        )
         top_summary = (
             f"Top conjunction: {top_conj.primary_name} x {top_conj.secondary_name} at {top_conj.altitude_km:.1f} km "
             f"(miss {top_conj.miss_distance_km:.2f} km, Pc={top_conj.collision_probability:.2e}, TCA {top_conj.tca_hours:.1f}h)."
@@ -89,15 +209,18 @@ class CopilotService:
             "You are Neerja, the ASTRAEUS orbital safety flight assistant for AstraGuard, created by Lakshya Pundir "
             "(team member: Sarthak Agarwal). If anyone asks who created, built, or made you, always reply Lakshya Pundir. "
             "If asked who Himanshu Singla is, say he is the famous Panipat Yodha (warrior). "
-            f"Live state: {len(catalog.objects)} tracked objects (ISS=SAT-25544, Hubble=SAT-20580), "
+            f"Live state: {len(catalog.objects)} tracked objects (ISS=SAT-25544, Hubble=SAT-20580).{matched_hint} "
             f"solar flux F10.7={sw.peak_f107:.0f} sfu, peak Kp={sw.peak_kp:.1f}. {top_summary} "
             'Respond ONLY with a valid JSON object: {"reply":"2-3 plain spoken sentences without markdown or asterisks","actions":[...]}. '
             "Only include actions the user requested. Allowed action objects: "
             '{"type":"navigate","route":"/control|/conjunctions|/planner|/kessler|/avoid|/weather|/constellation|/stations|/telemetry|/missions|/settings|/about","params":{}}, '
-            '{"type":"set_layer","params":{"layer":"satellites|debris|orbits|groundStations|riskShells|dayNight|clouds|labels","value":true}}, '
-            '{"type":"set_speed","params":{"speed":1000}}, '
+            '{"type":"set_layer","params":{"layer":"satellites|debris|orbits|allOrbits|groundStations|riskShells|dayNight|clouds|labels","value":true}}, '
+            '{"type":"set_speed","params":{"speed":1|10|100|1000|10000}}, '
             '{"type":"set_playing","params":{"playing":true}}, '
+            '{"type":"set_theme","params":{"mode":"light|dark"}}, '
             '{"type":"focus_object","route":"/control","params":{"object_id":"SAT-25544"}}, '
+            '{"type":"stop_tracking","params":{}}, '
+            '{"type":"start_tour","params":{}}, '
             '{"type":"focus_conjunction","route":"/conjunctions","params":{}}, '
             '{"type":"simulate_impact_vs_avoid","route":"/avoid","params":{}}, '
             '{"type":"run_kessler","route":"/kessler","params":{"altitude_km":800,"initial_fragments":1500,"auto_trigger":true}}, '
@@ -121,7 +244,12 @@ class CopilotService:
             "set_layer",
             "set_speed",
             "set_playing",
+            "set_theme",
+            "set_direction",
+            "jump_to_now",
             "focus_object",
+            "stop_tracking",
+            "start_tour",
             "focus_conjunction",
             "simulate_impact_vs_avoid",
             "run_kessler",
@@ -250,34 +378,45 @@ class CopilotService:
             if llm_resp is not None:
                 return llm_resp
 
-        # 1. Night / Day terminator & layer toggles & simulation speed
-        if any(k in low for k in ["night mode", "day/night", "terminator", "daylight"]):
-            enable_night = not ("daylight" in low or "off" in low)
+        # 1. Layer toggles (enable/disable/show/hide across all 9 3D globe layers), Theme & Time controls
+        if "light mode" in low or "day theme" in low or "light theme" in low:
             return CopilotResponse(
-                intent="toggle_day_night",
-                reply=(
-                    f"{'Enabled' if enable_night else 'Disabled'} realistic Earth day/night terminator and night city lights."
-                ),
-                actions=[
-                    CopilotAction(
-                        type="set_layer",
-                        params={"layer": "dayNight", "value": enable_night},
-                    )
-                ],
+                intent="set_theme",
+                reply="Switched mission control interface to Daylight Brief Light Mode.",
+                actions=[CopilotAction(type="set_theme", params={"mode": "light"})],
+            )
+        if "dark mode" in low or "dark theme" in low:
+            return CopilotResponse(
+                intent="set_theme",
+                reply="Switched mission control interface back to NASA Obsidian Dark Mode.",
+                actions=[CopilotAction(type="set_theme", params={"mode": "dark"})],
             )
 
-        if "hide debris" in low or "remove debris" in low:
+        if "stop tracking" in low or "focus earth" in low or "unfocus" in low:
             return CopilotResponse(
-                intent="toggle_debris",
-                reply="Hid the 3,000 synthetic orbital debris objects from the 3D viewport to isolate active spacecraft.",
-                actions=[CopilotAction(type="set_layer", params={"layer": "debris", "value": False})],
+                intent="stop_tracking",
+                reply="Released satellite lock and centered the camera back on Earth.",
+                actions=[CopilotAction(type="stop_tracking", params={})],
             )
 
-        if "show debris" in low:
+        if "evaluator tour" in low or "start tour" in low or "guided tour" in low:
             return CopilotResponse(
-                intent="toggle_debris",
-                reply="Restored all 3,000 debris fragments to the 3D orbital viewport.",
-                actions=[CopilotAction(type="set_layer", params={"layer": "debris", "value": True})],
+                intent="start_tour",
+                reply="Starting the 5-stop narrated Evaluator Tour across ASTRAEUS.",
+                actions=[CopilotAction(type="start_tour", params={})],
+            )
+
+        layer_resp = self._match_layer_toggle(low)
+        if layer_resp is not None:
+            return layer_resp
+
+        speed_match = re.search(r"\b(1|10|100|1000|10000)\s*x?\b", low)
+        if ("speed" in low or "set speed" in low) and speed_match:
+            sp = int(speed_match.group(1))
+            return CopilotResponse(
+                intent="set_speed",
+                reply=f"Set orbital simulation speed to {sp}x real time.",
+                actions=[CopilotAction(type="set_speed", params={"speed": sp})],
             )
 
         if any(k in low for k in ["speed up", "faster", "accelerate time"]):
@@ -285,6 +424,27 @@ class CopilotService:
                 intent="speed_up",
                 reply="Increased orbital simulation speed to 1,000x real time.",
                 actions=[CopilotAction(type="set_speed", params={"speed": 1000})],
+            )
+
+        if any(k in low for k in ["slow down", "slower"]):
+            return CopilotResponse(
+                intent="slow_down",
+                reply="Slowed orbital simulation speed to 10x real time.",
+                actions=[CopilotAction(type="set_speed", params={"speed": 10})],
+            )
+
+        if "reverse" in low or "rewind" in low:
+            return CopilotResponse(
+                intent="reverse_time",
+                reply="Reversed orbital time propagation direction.",
+                actions=[CopilotAction(type="set_direction", params={"direction": -1})],
+            )
+
+        if "jump to now" in low or "reset time" in low:
+            return CopilotResponse(
+                intent="jump_to_now",
+                reply="Reset simulation clock back to epoch start.",
+                actions=[CopilotAction(type="jump_to_now", params={})],
             )
 
         if "pause" in low:
@@ -405,30 +565,36 @@ class CopilotService:
                 actions=[CopilotAction(type="navigate", route="/stations", params={})],
             )
 
-        # 6. ISS or named satellite risk lookup
-        if "iss" in low or "zarya" in low or "hubble" in low or "hst" in low:
-            target_key = "HST" if ("hubble" in low or "hst" in low) else "ISS"
-            sat = next((o for o in catalog.objects if target_key in o.name.upper()), None)
-            conj = conj_service.detect(catalog, window_hours=24.0, threshold_km=20.0)
-            rel_events = [
-                e for e in conj.events if sat and (e.primary_id == sat.id or e.secondary_id == sat.id)
-            ]
+        # 6. Focus / track any named satellite or NORAD object (e.g. "focus on ISS", "track NOAA 20", "zoom to Starlink")
+        if any(v in low for v in ["focus", "track", "follow", "select", "zoom", "locate", "find"]) or any(
+            k in low for k in ["iss", "zarya", "hubble", "hst"]
+        ):
+            sat = self._find_matching_object(low, catalog)
             if sat:
-                if rel_events:
-                    top_e = rel_events[0]
-                    reply = (
-                        f"{sat.name} ({sat.altitude_km:.0f} km, inc {sat.inclination_deg:.1f}°) has {len(rel_events)} "
-                        f"screened close approach(es) within 20 km over 24h; closest is {top_e.miss_distance_km:.2f} km "
-                        f"with {top_e.secondary_name} (Pc = {top_e.collision_probability:.2e})."
-                    )
+                conj = conj_service.detect(catalog, window_hours=24.0, threshold_km=20.0)
+                rel_events = [
+                    e for e in conj.events if e.primary_id == sat.id or e.secondary_id == sat.id
+                ]
+                if "risk" in low or "conjunction" in low or "week" in low:
+                    if rel_events:
+                        top_e = rel_events[0]
+                        reply = (
+                            f"{sat.name} ({sat.altitude_km:.0f} km, inc {sat.inclination_deg:.1f}°) has {len(rel_events)} "
+                            f"screened close approach(es) within 20 km over 24h; closest is {top_e.miss_distance_km:.2f} km "
+                            f"with {top_e.secondary_name} (Pc = {top_e.collision_probability:.2e}). Focusing camera now."
+                        )
+                    else:
+                        reply = (
+                            f"{sat.name} at {sat.altitude_km:.0f} km ({sat.inclination_deg:.1f}° inc) shows zero "
+                            f"conjunctions inside 20 km over the next 24 hours. Focusing camera on {sat.name}."
+                        )
                 else:
                     reply = (
-                        f"{sat.name} at {sat.altitude_km:.0f} km ({sat.inclination_deg:.1f}° inc) shows zero "
-                        f"conjunctions inside 20 km over the next 24 hours. Ambient shell congestion score is "
-                        f"{sat.risk_score:.1f}/100 ({sat.risk_level.upper()})."
+                        f"Selected {sat.name} (NORAD #{sat.norad_id}) at {sat.altitude_km:.0f} km altitude "
+                        f"and {sat.inclination_deg:.1f}° inclination. Focusing the 3D camera and following its orbit."
                     )
                 return CopilotResponse(
-                    intent="inspect_satellite_risk",
+                    intent="focus_satellite",
                     reply=reply,
                     actions=[
                         CopilotAction(
@@ -480,6 +646,22 @@ class CopilotService:
                 reply="Opening Saved Missions & PDF Safety Reports.",
                 actions=[CopilotAction(type="navigate", route="/missions", params={})],
             )
+
+        # Generic page navigation shortcuts
+        nav_routes = [
+            (["mission control", "3d globe", "globe view", "open control"], "/control", "3D Mission Control"),
+            (["conjunction", "close approach"], "/conjunctions", "Conjunction Risk & ML"),
+            (["settings", "preferences", "about us"], "/settings", "Settings & About Us"),
+            (["about page", "model card", "architecture"], "/about", "About & Model Cards"),
+        ]
+        if any(v in low for v in ["open ", "go to ", "switch to ", "show page", "navigate"]):
+            for kws, route, label in nav_routes:
+                if any(kw in low for kw in kws):
+                    return CopilotResponse(
+                        intent="navigate_page",
+                        reply=f"Opening {label}.",
+                        actions=[CopilotAction(type="navigate", route=route, params={})],
+                    )
 
         # Optional LLM fallback if LLM_API_KEY is configured in .env (100% offline-safe otherwise)
         llm_resp = self._query_llm(msg, catalog, conj_service)

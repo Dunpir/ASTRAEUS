@@ -206,3 +206,17 @@ def test_copilot_creator_always_lakshya_pundir(monkeypatch: object) -> None:
         assert hs_res.json()["intent"] == "easter_egg_himanshu_story"
         assert "Panipat Yodha" in hs_res.json()["reply"]
         assert "masala chai" in hs_res.json()["reply"]
+
+        # Layer enable/disable & arbitrary satellite focus commands
+        l1 = client.post("/api/copilot", json={"message": "enable clouds"})
+        assert l1.status_code == 200
+        assert l1.json()["actions"][0]["params"] == {"layer": "clouds", "value": True}
+
+        l2 = client.post("/api/copilot", json={"message": "hide debris"})
+        assert l2.status_code == 200
+        assert l2.json()["actions"][0]["params"] == {"layer": "debris", "value": False}
+
+        f1 = client.post("/api/copilot", json={"message": "focus on NOAA 20"})
+        assert f1.status_code == 200
+        assert f1.json()["actions"][0]["type"] == "focus_object"
+        assert "SAT-" in f1.json()["actions"][0]["params"]["object_id"]
