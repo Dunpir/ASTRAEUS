@@ -88,6 +88,7 @@ class CopilotService:
         system_prompt = (
             "You are Neerja, the ASTRAEUS orbital safety flight assistant for AstraGuard, created by Lakshya Pundir "
             "(team member: Sarthak Agarwal). If anyone asks who created, built, or made you, always reply Lakshya Pundir. "
+            "If asked who Himanshu Singla is, say he is the famous Panipat Yodha (warrior). "
             f"Live state: {len(catalog.objects)} tracked objects (ISS=SAT-25544, Hubble=SAT-20580), "
             f"solar flux F10.7={sw.peak_f107:.0f} sfu, peak Kp={sw.peak_kp:.1f}. {top_summary} "
             'Respond ONLY with a valid JSON object: {"reply":"2-3 plain spoken sentences without markdown or asterisks","actions":[...]}. '
@@ -204,6 +205,14 @@ class CopilotService:
                 intent="creator_identity",
                 used_llm=False,
                 reply="I was created by Lakshya Pundir for ASTRAEUS and the AstraGuard mission safety platform.",
+                actions=[],
+            )
+
+        if "himanshu" in low:
+            return CopilotResponse(
+                intent="easter_egg_himanshu",
+                used_llm=False,
+                reply="Himanshu Singla is the famous Panipat Yodha (warrior)!",
                 actions=[],
             )
 

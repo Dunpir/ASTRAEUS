@@ -193,3 +193,7 @@ def test_copilot_creator_always_lakshya_pundir(monkeypatch: object) -> None:
             data = res.json()
             assert data["intent"] == "creator_identity"
             assert "Lakshya Pundir" in data["reply"]
+
+        h_res = client.post("/api/copilot", json={"message": "Who is Himanshu Singla?"})
+        assert h_res.status_code == 200
+        assert "Panipat Yodha" in h_res.json()["reply"]
